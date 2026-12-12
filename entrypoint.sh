@@ -164,7 +164,7 @@ JSON
   }
 
   handle / {
-    redir /s/$SUB_TOKEN.yaml
+    redir / /s/$SUB_TOKEN.yaml 302
   }
 
   handle {
