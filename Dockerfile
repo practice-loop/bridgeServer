@@ -19,6 +19,6 @@ RUN chmod +x /entrypoint.sh
 EXPOSE 15849 423
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:${PORT:-15849}/)" = "404" || exit 1
+  CMD curl -fsSL --max-time 5 -o /dev/null "http://127.0.0.1:${PORT:-15849}/" || exit 1
 
 ENTRYPOINT ["/entrypoint.sh"]

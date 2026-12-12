@@ -163,6 +163,10 @@ YAML
 JSON
   }
 
+  handle / {
+    redir /s/$SUB_TOKEN.yaml
+  }
+
   handle {
     respond "Not Found" 404
   }

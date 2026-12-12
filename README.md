@@ -30,6 +30,7 @@ SUB_URL=https://<域名>/s/<token>.yaml
 
 | 路径 | 返回 |
 |---|---|
+| `/` | Redirects to the current subscription |
 | `/s/<token>.yaml` | Clash Verge / mihomo YAML |
 | `/s/<token>.yaml.info` | JSON：域名、WS 路径、UUID、Reality 参数 |
 
