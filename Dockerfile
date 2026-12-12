@@ -1,35 +1,24 @@
-# Railway 部署用工具桥（coding-tools-mcp）
-# 从 PyPI 安装发布版 0.3.0；实际监听端口由 Railway 注入的 PORT 决定。
+FROM caddy:2.10-alpine
 
-FROM python:3.12-slim-bookworm
+ARG SING_BOX_VERSION=1.14.9
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    CODING_TOOLS_MCP_HOST=0.0.0.0 \
-    CODING_TOOLS_MCP_WORKSPACE=/workspace \
-    CODING_TOOLS_MCP_PERMISSION_MODE=trusted \
-    CODING_TOOLS_MCP_AUTH_TOKEN=123456
+ENV PORT=15849 \
+    WS_BACKEND_PORT=10000 \
+    REALITY_PORT=423
 
-# 工具桥通过 exec_command 运行命令，至少需要 git。
-# 若代码库还需要 node/npm、go、rust 等工具链，在这里追加对应包。
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        ca-certificates \
-        curl \
-        git \
-        tini \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache ca-certificates curl tar \
+ && curl -fsSL -o /tmp/sb.tar.gz "https://github.com/SagerNet/sing-box/releases/download/v${SING_BOX_VERSION}/sing-box-${SING_BOX_VERSION}-linux-amd64-musl.tar.gz" \
+ && tar -xzf /tmp/sb.tar.gz -C /tmp \
+ && mv "/tmp/sing-box-${SING_BOX_VERSION}-linux-amd64-musl/sing-box" /usr/local/bin/sing-box \
+ && chmod +x /usr/local/bin/sing-box \
+ && rm -rf /tmp/sb.tar.gz "/tmp/sing-box-${SING_BOX_VERSION}-linux-amd64-musl"
 
-RUN pip install --no-cache-dir "coding-tools-mcp==0.3.0" \
-    && mkdir -p /workspace
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
-# build context 是本目录（作为独立仓库 push 到 Railway）。
-COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
-    && chmod +x /usr/local/bin/entrypoint.sh
+EXPOSE 15849 423
 
-# 实际监听端口由 Railway 注入的 PORT 决定（见 entrypoint.sh）。
-EXPOSE 8765
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:${PORT:-15849}/)" = "404" || exit 1
 
-# tini 作为 PID 1 负责回收 exec_command 产生的子进程（僵尸进程 reaping）。
-ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/entrypoint.sh"]
+ENTRYPOINT ["/entrypoint.sh"]
