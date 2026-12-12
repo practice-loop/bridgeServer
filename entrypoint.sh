@@ -51,7 +51,7 @@ chmod 600 "$DATA_DIR/state.env"
   printf '  "inbounds": [\n'
   printf '    {"type":"vless","tag":"ws-in","listen":"127.0.0.1","listen_port":%s,' "$WS_BACKEND_PORT"
   printf '"users":[{"uuid":"%s"}],' "$UUID"
-  printf '"transport":{"type":"ws","path":"%s"}}' "$WS_PATH"
+  printf '"transport":{"type":"ws","path":"%s","max_early_data":2048,"early_data_header_name":"Sec-WebSocket-Protocol"}}' "$WS_PATH"
   if [ -n "$TCP_DOMAIN" ] && [ -n "$TCP_PORT" ]; then
     printf ',\n'
     printf '    {"type":"vless","tag":"reality-in","listen":"0.0.0.0","listen_port":%s,' "$REALITY_PORT"

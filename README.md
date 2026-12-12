@@ -30,7 +30,7 @@ SUB_URL=https://<域名>/s/<token>.yaml
 
 | 路径 | 返回 |
 |---|---|
-| `/` | Redirects to the current subscription |
+| `/` | 自动跳转到当前订阅 |
 | `/s/<token>.yaml` | Clash Verge / mihomo YAML |
 | `/s/<token>.yaml.info` | JSON：域名、WS 路径、UUID、Reality 参数 |
 
@@ -67,11 +67,11 @@ Railway 边缘（TLS 终止、证书管理）
 Caddy :15849 ── /s/<token>.yaml      → 动态订阅（Host 取自请求头）
       │        └ /api/v1/stream-xxxx → 反代 127.0.0.1:10000
       ▼
-sing-box ── VLESS + WS（无 Vision，实测满速）
+sing-box ── VLESS + WS（两端 early data 设置保持一致）
       └───── VLESS + Reality :423（仅启用 TCP 代理时）
 ```
 
-Caddy 只做两件事：把随机 WS 路径反代给 sing-box，把订阅吐给持有 token 的请求。其余请求全部 404。
+Caddy 将随机 WS 路径反代给 sing-box，按令牌提供订阅，并把根路径跳转到当前订阅；其他路径返回 404。
 
 ## 隐蔽与匿名设计
 
@@ -79,7 +79,7 @@ Caddy 只做两件事：把随机 WS 路径反代给 sing-box，把订阅吐给�
 - 订阅路径为 48 位十六进制随机 token，随机熵 192 位。
 - Caddy 访问日志 `output discard`，容器内不留访问记录。
 - 删除 `Server` 响应头，抹掉 Caddy 指纹。
-- 非订阅、非 WS 请求返回纯 `404`，没有页面、没有模板名、没有版本号。
+- 除根路径、订阅路径和 WS 路径外，其余请求返回纯 `404`。
 - `X-Robots-Tag: noindex`，搜索引擎不收录。
 - Reality 伪装目标 `www.microsoft.com`，主动探测拿到真微软证书与 TLS 1.3 握手，ALPN 为 h2。
 - 模板不采集任何身份字段，不做统计，不探测客户端环境。
@@ -88,10 +88,7 @@ Caddy 只做两件事：把随机 WS 路径反代给 sing-box，把订阅吐给�
 
 ## 固定配置（重启不换参数）
 
-默认状态写入 `/data/state.env`。容器重新部署后该文件重建，参数随之变化。需要固定时二选一：
-
-1. 在服务上挂 Volume 到 `/data`；
-2. 在 Variables 里显式设置 `UUID`、`SUB_TOKEN`、`WS_PATH`、`REALITY_SHORT_ID`。
+默认状态写入 `/data/state.env`。挂载 Volume 到 `/data` 后，重部署会复用其中的参数；未挂载 Volume 时，容器重建会生成新参数。
 
 ## 速度参考（100 MB 单流，Hetzner 源站）
 
@@ -104,7 +101,8 @@ Caddy 只做两件事：把随机 WS 路径反代给 sing-box，把订阅吐给�
 
 ## 常见问题
 
-- **订阅 404**：token 不对。回 Deploy Logs 复制完整 `SUB_URL`，不要只复制域名。
+- **订阅 404**：使用当前部署日志里的 `SUB_URL`；挂载 Volume 前创建的旧令牌不会随新 Volume 自动迁移。
+- **节点连接超时**：先刷新订阅；客户端与 sing-box 服务端的 WebSocket early data 均设为 2048 字节，并使用 `Sec-WebSocket-Protocol`。
 - **订阅里没有 pw-reality**：TCP Proxy 没开，或 Railway 没有注入 `RAILWAY_TCP_PROXY_*`。开一次 TCP Proxy（目标端口 423）后重新部署。
 - **Reality 节点超时**：确认 TCP Proxy 目标端口是 `423`，Deploy Logs 里 sing-box 没有报错。
 - **域名变了**：订阅按请求 Host 动态生成，打开新域名下的同一路径即可，不用重新部署。
